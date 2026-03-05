@@ -1,0 +1,14 @@
+---
+title: "Data-Transformations"
+author: "Jess Chen"
+format: html
+editor: visual
+---
+
+## Approach
+
+1.  Choose 3 datasets from Discussion 5A.
+2.  Commit csv files of 3 datasets to github
+3.  Import and transform each dataset per instructions
+4.  Review data and form question or hypothesis to test
+5.  Conduct analysis and provide conclusions
