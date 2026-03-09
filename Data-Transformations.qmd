@@ -5,10 +5,158 @@ format: html
 editor: visual
 ---
 
-## Approach
+## Introduction
 
-1.  Choose 3 datasets from Discussion 5A.
-2.  Commit csv files of 3 datasets to github
-3.  Import and transform each dataset per instructions
-4.  Review data and form question or hypothesis to test
-5.  Conduct analysis and provide conclusions
+This assignment practices tidying and transforming data using tidyr and dplyer in R. Specifically, I will use three different datasets to explore transforming wide datasets to long, cleaning and analyzing these datasets. The 3 datasets I've choosen to use are:
+
+1.  NY Weather Data - from the NOAA (National Oceanic and Atmospheric Administration
+2.  Global consumption of energy by source - from Our World in Data
+3.  Country consumption of energy per capita - from Our World in Data
+
+## Dataset 1: NY Weather Data
+
+### Data Upload and Tidying
+
+After the raw dataset was uploaded into github, it was condensed to only show the information I was going to analyze, namely the date, precipitation and snow. I decided to analyze the average amount of total precipitation (including rain and snow) by month and compare this over the past 5 years. It should be noted that based on the activity in the column labelled "PREC", I assumed this to mean rain. To reorganize the data, I changed precipitation columns to long format and added up all precipitation by month.
+
+```{r}
+
+library(tidyverse)
+library(dplyr)
+library(gt)
+
+cp_weather <- read.csv("https://raw.githubusercontent.com/JessChen0/data-transformations-three-examples/refs/heads/main/4243802.csv")
+
+head(cp_weather)
+
+```
+
+```{r}
+# data cleanup and transformation
+
+cp_weather_clean <- cp_weather %>%
+  select(DATE,PRCP,SNOW) %>%
+  separate(DATE, into = c("year", "month", "day"), sep = "-")
+
+cp_weather_long <- cp_weather_clean %>%
+  pivot_longer(
+    cols = c(PRCP,SNOW),
+    names_to = "Type of Precipitation",
+    values_to = "Precipitation in inches"
+  )
+
+cp_weather_long <- cp_weather_long %>%
+  group_by(year, month) %>%
+  summarize(monthly_total=sum(`Precipitation in inches`, na.rm=TRUE))
+
+
+cp_weather_long %>%
+  gt() %>%
+  tab_header (
+    title = "Total Precipitation by Month")
+
+```
+
+### Data Analysis
+
+The table below shows that we have not had total precipitation this high since 2022. It would be interesting to see the precipitation for 2021 as precipitation in February of that year is \~3X higher than other years.
+
+```{r}
+
+ggplot(cp_weather_long, aes(x=factor(month), y=monthly_total, color = as.factor(year), group=year)) + geom_line(size=1) + labs(title = "Central Park Total Precipitation (Last 5 Years)")
+
+```
+
+## Dataset 2: Global Energy Consumption Rise
+
+Next, I looked at global energy consumption data since 1800. It is interesting to see the growth of other sources of energy.
+
+### Data Upload and Transformation
+
+```{r}
+
+global_energy <- read.csv("https://raw.githubusercontent.com/JessChen0/data-transformations-three-examples/refs/heads/main/global-energy-substitution.csv")
+
+head(global_energy)
+```
+
+```{r}
+# data cleanup and transformation
+
+global_energy_long <- global_energy %>%
+  pivot_longer(
+    cols = c(Other.renewables, Modern.biofuels,Solar,Wind,Hydropower,Nuclear,Natural.gas,Oil,Coal,Traditional.biomass),
+    names_to = "Energy",
+    values_to = "TWh")
+
+global_energy_long <- global_energy_long %>%
+group_by(Year,Energy) %>%
+  summarize(Total_TWh=sum(TWh, na.rm=TRUE), .groups="drop")
+  
+```
+
+### Data Analysis
+
+Recreating the stacked chart from the original article, we see the rise of coal, rise and oil overtime. It's interesting to see that while there is attention and focus on renewable energy sources, those are still a small percentage of total consumption still and that any new energy source does not replace a resource, rather adds to increased consumption.
+
+```{r}
+
+ggplot(global_energy_long, aes(x=Year, y=Total_TWh, fill=Energy)) + geom_area(alpha = 0.8, color = "white", size = 0.2) + scale_fill_brewer(palette="Set3") + labs(title = "Global Energy Consumption by Type") + theme_minimal()
+
+```
+
+## Dataset 3: Per capita consumption of energy by country
+
+Finally, I dive deeper into energy consumption to look at per capita consumption to see if population increase can be used to explain increase in global consumption.
+
+### Data Upload and Transformation
+
+```{r}
+
+country_per_capita_energy <- read.csv("https://raw.githubusercontent.com/JessChen0/data-transformations-three-examples/refs/heads/main/per-capita-energy-stacked.csv")
+
+head(country_per_capita_energy)
+```
+
+```{r}
+# data cleanup and transformation
+
+country_per_capita_energy_long <- country_per_capita_energy %>%
+  pivot_longer(
+    cols = c(Coal,Oil,Gas,Nuclear,Hydropower,Wind,Solar,Other.renewables),
+    names_to = "Energy.Type",
+    values_to = "kWh")
+
+country_per_capita_energy_long_2024 <- country_per_capita_energy_long %>%
+filter(Year==2024) 
+
+```
+
+### Data Analysis
+
+Returning per capital consumption results by every country resulted in a very long and unreadable bar graph. After playing with various views, I landed on returning the top 15 countries for energy consumption. Interestingly, I started with "top 10" countries but US was number 11. I wanted to include the US for perspective so changed the ranking to top 15.
+
+I was not surprised to see middled eastern countries were high consumers given their natural resources, however, was surprised by Singapore and Trinidad and Tobago. Further, I was impressed with Iceland's use of renewable energy sources and other countries starting to use wind and solar energy!
+
+```{r}
+
+top_15 <- country_per_capita_energy_long_2024 %>%
+  group_by(Entity) %>%
+  summarise(total=sum(kWh,na.rm=TRUE)) %>%
+  slice_max(total,n=15) %>%
+  pull(Entity)
+
+top_15_energy_data <- country_per_capita_energy_long_2024 %>%
+  filter(Entity %in% top_15)
+
+ggplot(top_15_energy_data, aes(x=reorder(Entity,kWh), y=kWh,fill=Energy.Type)) + geom_col() + coord_flip() + labs(title="Per Capital Energy Consumption in 2024 (Top 10 Countries Globally)", x="Country", y="Energy Use (kWh)")
+
+```
+
+Sources:
+
+Gemini Fast (2026) Google LLM. Link to chat: <https://gemini.google.com/share/b1aaff2dbe05>
+
+National Centers for Environmental Information. (2026). *Daily Summaries Station Details: NY City Central Park, NY US, GHCND:USW00094728* \[Dataset\]. NOAA National Climatic Data Center. <https://www.ncdc.noaa.gov/cdo-web/datasets/GHCND/stations/GHCND:USW00094728/detail>
+
+Ritchie, H., & Rosado, P. (2024, January). *Energy mix*. Our World in Data. <https://ourworldindata.org/energy-mix>
